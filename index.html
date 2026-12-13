@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Индекс Волатильности Золота</title>
+<style>
+  body { font-family: -apple-system, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+  .card { background: #1e1e1e; padding: 25px; border-radius: 16px; text-align: center; width: 85%; max-width: 350px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .title { font-size: 15px; color: #aaa; margin-bottom: 10px; letter-spacing: 0.5px; }
+  .index-val { font-size: 52px; font-weight: bold; color: #f3ba2f; margin: 10px 0; }
+  .price { font-size: 18px; color: #ddd; margin-bottom: 15px; }
+  .status { padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: bold; display: inline-block; }
+  button { margin-top: 20px; background: #f3ba2f; color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; }
+  button:active { opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="title">ИНДЕКС ВОЛАТИЛЬНОСТИ ЗОЛОТА (24Ч)</div>
+  <div class="index-val" id="volIndex">--.--</div>
+  <div class="price" id="goldPrice">Цена PAXG: загрузка...</div>
+  <div class="status" id="marketStatus">Ожидание данных</div>
+  <button onclick="calcVolatility()">Обновить данные</button>
+</div>
+
+<script>
+async function calcVolatility() {
+  const statusEl = document.getElementById('marketStatus');
+  statusEl.innerText = 'Загрузка...';
+  statusEl.style.background = '#333';
+  try {
+    const res = await fetch('https://binance.com');
+    const data = await res.json();
+    
+    const closes = data.map(candle => parseFloat(candle[4]));
+    const currentPrice = closes[closes.length - 1];
+    
+    let logReturns = [];
+    for (let i = 1; i < closes.length; i++) {
+      logReturns.push(Math.log(closes[i] / closes[i - 1]));
+    }
+    
+    const mean = logReturns.reduce((a, b) => a + b, 0) / logReturns.length;
+    const variance = logReturns.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (logReturns.length - 1);
+    const stdDev = Math.sqrt(variance);
+    
+    const indexVal = (stdDev * Math.sqrt(365 * 24) * 100).toFixed(2);
+    
+    document.getElementById('volIndex').innerText = indexVal;
+    document.getElementById('goldPrice').innerText = `Цена PAXG: $${currentPrice.toFixed(2)}`;
+    
+    if (indexVal < 15) {
+      statusEl.innerText = 'Низкая волатильность (Флэт)';
+      statusEl.style.background = '#2e7d32';
+    } else if (indexVal <= 25) {
+      statusEl.innerText = 'Нормальный рынок';
+      statusEl.style.background = '#ef6c00';
+    } else {
+      statusEl.innerText = 'Высокая волатильность (Шторм)';
+      statusEl.style.background = '#c62828';
+    }
+  } catch (e) {
+    statusEl.innerText = 'Ошибка сети (проверьте интернет)';
+    statusEl.style.background = '#c62828';
+  }
+}
+calcVolatility();
+</script>
+</body>
+</html>
