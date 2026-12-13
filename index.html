@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>XAU Index & Trend</title>
+<style>
+  * { user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; overflow: hidden; }
+  .card { background: #1e1e1e; padding: 22px; border-radius: 20px; text-align: center; width: 86%; max-width: 350px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+  .title { font-size: 13px; color: #aaa; margin-bottom: 12px; letter-spacing: 0.5px; }
+  .tf-group { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .tf-btn { flex: 1; background: #2c2c2c; color: #bbb; border: 1px solid #3a3a3a; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .tf-btn.active { background: #f3ba2f; color: #000; border-color: #f3ba2f; }
+  .index-val { font-size: 48px; font-weight: bold; color: #f3ba2f; margin: 6px 0; }
+  .price { font-size: 16px; color: #ddd; margin-bottom: 12px; }
+  .badges { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .status { padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: bold; width: 90%; }
+  .direction-box { padding: 10px 14px; border-radius: 10px; font-size: 15px; font-weight: bold; width: 90%; background: #2a2a2a; border: 1px solid #3a3a3a; }
+  .sub-info { font-size: 12px; color: #999; margin-top: 8px; }
+  .refresh-btn { margin-top: 18px; background: #f3ba2f; color: #000; border: none; padding: 13px 24px; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; }
+  .refresh-btn:active { opacity: 0.8; transform: scale(0.98); }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="title" id="cardTitle">ИНДЕКС И НАПРАВЛЕНИЕ XAU/USDT (1Ч)</div>
+  
+  <div class="tf-group">
+    <button class="tf-btn" onclick="setTF('15m', this)">15м</button>
+    <button class="tf-btn active" onclick="setTF('1h', this)">1ч</button>
+    <button class="tf-btn" onclick="setTF('4h', this)">4ч</button>
+    <button class="tf-btn" onclick="setTF('1d', this)">1д</button>
+  </div>
+
+  <div class="index-val" id="volIndex">--.--</div>
+  <div class="price" id="goldPrice">Цена XAU/USDT: загрузка...</div>
+  
+  <div class="badges">
+    <div class="direction-box" id="trendBox">Направление: расчёт...</div>
+    <div class="status" id="marketStatus">Ожидание данных</div>
+  </div>
+  
+  <div class="sub-info" id="techInfo">EMA / RSI: --</div>
+  <button class="refresh-btn" onclick="calcVolatility()">Обновить данные</button>
+</div>
+
+<script>
+let currentTF = '1h';
+
+const tfConfig = {
+  '15m': { label: '15М', bybit: '15', factor: 365 * 24 * 4 },
+  '1h':  { label: '1Ч',  bybit: '60', factor: 365 * 24 },
+  '4h':  { label: '4Ч',  bybit: '240', factor: 365 * 6 },
+  '1d':  { label: '1Д',  bybit: 'D', factor: 365 }
+};
+
+function setTF(tf, btn) {
+  currentTF = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('cardTitle').innerText = `ИНДЕКС И НАПРАВЛЕНИЕ XAU/USDT (${tfConfig[tf].label})`;
+  calcVolatility();
+}
+
+function calcEMA(data, period) {
+  const k = 2 / (period + 1);
+  let ema = data[0];
+  for (let i = 1; i < data.length; i++) {
+    ema = data[i] * k + ema * (1 - k);
+  }
+  return ema;
+}
+
+function calcRSI(closes, period = 14) {
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+  if (losses === 0) return 100;
+  const rs = (gains / period) / (losses / period);
+  return 100 - (100 / (1 + rs));
+}
+
+async function getCloses(tf) {
+  const bybitInt = tfConfig[tf].bybit;
+
+  try {
+    const u1 = ['https://fapi.binance', `.com/fapi/v1/klines?symbol=XAUUSDT&interval=${tf}&limit=50`].join('');
+    const r1 = await fetch(u1);
+    if (r1.ok) {
+      const d1 = await r1.json();
+      if (Array.isArray(d1) && d1.length > 25) return { closes: d1.map(c => parseFloat(c[4])), pair: 'XAU/USDT' };
+    }
+  } catch (e) {}
+
+  try {
+    const u2 = ['https://api.bybit', `.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=${bybitInt}&limit=50`].join('');
+    const r2 = await fetch(u2);
+    if (r2.ok) {
+      const d2 = await r2.json();
+      if (d2.result && d2.result.list && d2.result.list.length > 25) {
+        return { closes: d2.result.list.reverse().map(c => parseFloat(c[4])), pair: 'XAU/USDT' };
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const u3 = ['https://fapi.binance', `.com/fapi/v1/klines?symbol=PAXGUSDT&interval=${tf}&limit=50`].join('');
+    const r3 = await fetch(u3);
+    if (r3.ok) {
+      const d3 = await r3.json();
+      if (Array.isArray(d3) && d3.length > 25) return { closes: d3.map(c => parseFloat(c[4])), pair: 'PAXG/USDT' };
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+async function calcVolatility() {
+  const statusEl = document.getElementById('marketStatus');
+  const trendEl = document.getElementById('trendBox');
+  statusEl.innerText = 'Загрузка...';
+  statusEl.style.background = '#333';
+
+  const result = await getCloses(currentTF);
+
+  if (!result) {
+    statusEl.innerText = 'Ошибка сети (проверьте интернет)';
+    statusEl.style.background = '#c62828';
+    trendEl.innerText = 'Направление: нет данных';
+    return;
+  }
+
+  const closes = result.closes;
+  const currentPrice = closes[closes.length - 1];
+  
+  // 1. Волатильность по последним 25 свечам
+  const recentCloses = closes.slice(-25);
+  let logReturns = [];
+  for (let i = 1; i < recentCloses.length; i++) {
+    logReturns.push(Math.log(recentCloses[i] / recentCloses[i - 1]));
+  }
+  const mean = logReturns.reduce((a, b) => a + b, 0) / logReturns.length;
+  const variance = logReturns.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / (logReturns.length - 1);
+  const stdDev = Math.sqrt(variance);
+  const indexVal = (stdDev * Math.sqrt(tfConfig[currentTF].factor) * 100).toFixed(2);
+
+  // 2. Направление по EMA(9), EMA(21) и RSI(14)
+  const ema9 = calcEMA(closes, 9);
+  const ema21 = calcEMA(closes, 21);
+  const rsi = calcRSI(closes, 14);
+
+  document.getElementById('volIndex').innerText = indexVal;
+  document.getElementById('goldPrice').innerText = `Цена ${result.pair}: $${currentPrice.toFixed(2)}`;
+  document.getElementById('techInfo').innerText = `EMA9: ${ema9.toFixed(1)} | EMA21: ${ema21.toFixed(1)} | RSI: ${rsi.toFixed(1)}`;
+
+  if (ema9 > ema21 && rsi > 52) {
+    trendEl.innerText = 'Направление: ВВЕРХ ↗ (Рост)';
+    trendEl.style.color = '#4caf50';
+    trendEl.style.borderColor = '#4caf50';
+  } else if (ema9 < ema21 && rsi < 48) {
+    trendEl.innerText = 'Направление: ВНИЗ ↘ (Падение)';
+    trendEl.style.color = '#ff5252';
+    trendEl.style.borderColor = '#ff5252';
+  } else {
+    trendEl.innerText = 'Направление: БОКОВИК ↔ (Неопределенность)';
+    trendEl.style.color = '#ffd54f';
+    trendEl.style.borderColor = '#555';
+  }
+
+  if (indexVal < 8) {
+    statusEl.innerText = 'Низкая волатильность (Флэт)';
+    statusEl.style.background = '#2e7d32';
+  } else if (indexVal <= 18) {
+    statusEl.innerText = 'Нормальный рынок';
+    statusEl.style.background = '#ef6c00';
+  } else {
+    statusEl.innerText = 'Высокая волатильность (Шторм)';
+    statusEl.style.background = '#c62828';
+  }
+}
+calcVolatility();
+</script>
+</body>
+</html>
