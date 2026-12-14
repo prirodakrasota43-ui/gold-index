@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>XAU Pro Terminal</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body { font-family: sans-serif; background: #121212; color: #fff; display: flex; justify-content: center; margin: 0; padding: 14px; }
+  .card { background: #1e1e1e; padding: 18px; border-radius: 20px; width: 100%; max-width: 390px; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .title { font-size: 13px; color: #aaa; font-weight: bold; }
+  .pair-badge { background: #2c2c2c; color: #f3ba2f; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+  .tf-group { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tf-btn { flex: 1; background: #2c2c2c; color: #bbb; border: 1px solid #3a3a3a; padding: 8px 0; border-radius: 10px; font-size: 13px; font-weight: bold; }
+  .tf-btn.active { background: #f3ba2f; color: #000; border-color: #f3ba2f; }
+  .top-metrics { display: flex; justify-content: space-between; align-items: center; background: #161616; padding: 12px 14px; border-radius: 14px; margin-bottom: 12px; }
+  .metric-label { font-size: 11px; color: #888; }
+  .index-val { font-size: 32px; font-weight: bold; color: #f3ba2f; }
+  .price-val { font-size: 20px; font-weight: bold; color: #fff; }
+  .status-pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; margin-top: 4px; }
+  .prob-box { background: #161616; padding: 12px 14px; border-radius: 14px; margin-bottom: 12px; }
+  .prob-header { display: flex; justify-content: space-between; font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+  .prob-bar { height: 10px; background: #ff5252; border-radius: 6px; overflow: hidden; display: flex; }
+  .prob-fill { height: 100%; background: #4caf50; transition: width 0.4s; }
+  .verdict-text { text-align: center; font-size: 14px; font-weight: bold; margin-top: 8px; color: #ffd54f; }
+  .section { background: #161616; padding: 12px; border-radius: 14px; margin-bottom: 10px; }
+  .sec-title { font-size: 12px; font-weight: bold; color: #f3ba2f; margin-bottom: 8px; }
+  .row { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px solid #222; }
+  .fund-select { width: 100%; background: #262626; color: #fff; border: 1px solid #3d3d3d; padding: 8px; border-radius: 8px; font-size: 12px; margin-bottom: 8px; }
+  .fund-desc { font-size: 11px; color: #999; line-height: 1.4; }
+  .refresh-btn { margin-top: 6px; background: #f3ba2f; color: #000; border: none; padding: 13px; border-radius: 12px; font-size: 15px; font-weight: bold; width: 100%; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="title" id="cardTitle">АНАЛИЗ ЗОЛОТА (1Ч)</div>
+    <div class="pair-badge" id="pairBadge">XAU/USDT</div>
+  </div>
+  <div class="tf-group">
+    <button class="tf-btn" onclick="setTF('15m', this)">15м</button>
+    <button class="tf-btn active" onclick="setTF('1h', this)">1ч</button>
+    <button class="tf-btn" onclick="setTF('4h', this)">4ч</button>
+    <button class="tf-btn" onclick="setTF('1d', this)">1д</button>
+  </div>
+  <div class="top-metrics">
+    <div>
+      <div class="metric-label">ВОЛАТИЛЬНОСТЬ</div>
+      <div class="index-val" id="volIndex">--.--</div>
+      <div class="status-pill" id="marketStatus" style="background:#333;">Загрузка...</div>
+    </div>
+    <div style="text-align:right;">
+      <div class="metric-label">ТЕКУЩАЯ ЦЕНА</div>
+      <div class="price-val" id="goldPrice">$----.--</div>
+      <div class="metric-label" id="bbStatus" style="margin-top:5px;">Канал: --</div>
+    </div>
+  </div>
+  <div class="prob-box">
+    <div class="prob-header">
+      <span style="color:#4caf50;" id="upProbText">Рост: 50%</span>
+      <span style="color:#ff5252;" id="downProbText">Падение: 50%</span>
+    </div>
+    <div class="prob-bar"><div class="prob-fill" id="probFill" style="width:50%;"></div></div>
+    <div class="verdict-text" id="verdictText">Расчёт вероятности...</div>
+  </div>
+  <div class="section">
+    <div class="sec-title">ТЕХНИЧЕСКИЙ АНАЛИЗ (65%)</div>
+    <div class="row"><span style="color:#aaa;">Тренд EMA (9/21/50):</span><span id="emaVal">--</span></div>
+    <div class="row"><span style="color:#aaa;">Импульс RSI (14):</span><span id="rsiVal">--</span></div>
+    <div class="row"><span style="color:#aaa;">MACD гистограмма:</span><span id="macdVal">--</span></div>
+    <div class="row"><span style="color:#aaa;">Полосы Боллинджера:</span><span id="bollVal">--</span></div>
+  </div>
+  <div class="section">
+    <div class="sec-title">ФУНДАМЕНТАЛЬНЫЙ ФОН (35%)</div>
+    <select class="fund-select" id="macroSelect" onchange="recalcOnly()">
+      <option value="0">Фон: Нейтральный / Ожидание</option>
+      <option value="12">Бычий: Мягкая ФРС / Геополитика</option>
+      <option value="-12">Медвежий: Рост ставки / Сильный USD</option>
+    </select>
+    <div class="fund-desc" id="fundDesc">Загрузка макро-динамики...</div>
+  </div>
+  <button class="refresh-btn" onclick="runFullAnalysis()">Обновить анализ</button>
+</div>
+<script>
+let currentTF = '1h', lastData = null;
+const tfConfig = {
+  '15m': { label: '15М', bybit: '15', factor: 35040 },
+  '1h':  { label: '1Ч',  bybit: '60', factor: 8760 },
+  '4h':  { label: '4Ч',  bybit: '240', factor: 2190 },
+  '1d':  { label: '1Д',  bybit: 'D', factor: 365 }
+};
+
+function setTF(tf, btn) {
+  currentTF = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('cardTitle').innerText = `АНАЛИЗ ЗОЛОТА (${tfConfig[tf].label})`;
+  runFullAnalysis();
+}
+
+function calcEMA(d, p) {
+  const k = 2 / (p + 1);
+  let r = [d[0]];
+  for (let i = 1; i < d.length; i++) r.push(d[i] * k + r[i - 1] * (1 - k));
+  return r;
+}
+
+function calcRSI(c, p = 14) {
+  let g = 0, l = 0;
+  for (let i = c.length - p; i < c.length; i++) {
+    const diff = c[i] - c[i - 1];
+    diff >= 0 ? g += diff : l -= diff;
+  }
+  return l === 0 ? 100 : 100 - 100 / (1 + (g / p) / (l / p));
+}
+
+async function fetchKlines(tf, limit = 80) {
+  const b = tfConfig[tf].bybit;
+  try {
+    const u1 = ['https://fapi.binance', `.com/fapi/v1/klines?symbol=XAUUSDT&interval=${tf}&limit=${limit}`].join('');
+    const r1 = await fetch(u1);
+    if (r1.ok) {
+      const d1 = await r1.json();
+      if (Array.isArray(d1) && d1.length > 50) return { closes: d1.map(c => parseFloat(c[4])), pair: 'XAU/USDT' };
+    }
+  } catch (e) {}
+  try {
+    const u2 = ['https://api.bybit', `.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=${b}&limit=${limit}`].join('');
+    const r2 = await fetch(u2);
+    if (r2.ok) {
+      const d2 = await r2.json();
+      if (d2.result && d2.result.list && d2.result.list.length > 50) {
+        return { closes: d2.result.list.reverse().map(c => parseFloat(c[4])), pair: 'XAU/USDT' };
+      }
+    }
+  } catch (e) {}
+  try {
+    const u3 = ['https://fapi.binance', `.com/fapi/v1/klines?symbol=PAXGUSDT&interval=${tf}&limit=${limit}`].join('');
+    const r3 = await fetch(u3);
+    if (r3.ok) {
+      const d3 = await r3.json();
+      if (Array.isArray(d3) && d3.length > 50) return { closes: d3.map(c => parseFloat(c[4])), pair: 'PAXG/USDT' };
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function runFullAnalysis() {
+  const s = document.getElementById('marketStatus');
+  s.innerText = 'Загрузка...';
+  s.style.background = '#333';
+  const tfData = await fetchKlines(currentTF, 80);
+  const dailyData = await fetchKlines('1d', 60);
+  if (!tfData) {
+    s.innerText = 'Ошибка сети';
+    s.style.background = '#c62828';
+    return;
+  }
+  lastData = { tfData, dailyData };
+  recalcOnly();
+}
+
+function recalcOnly() {
+  if (!lastData) return;
+  const { tfData, dailyData } = lastData;
+  const closes = tfData.closes;
+  const price = closes[closes.length - 1];
+  document.getElementById('pairBadge').innerText = tfData.pair;
+  document.getElementById('goldPrice').innerText = `$${price.toFixed(2)}`;
+
+  const rec = closes.slice(-25);
+  let lr = [];
+  for (let i = 1; i < rec.length; i++) lr.push(Math.log(rec[i] / rec[i - 1]));
+  const mn = lr.reduce((a, b) => a + b, 0) / lr.length;
+  const vr = lr.reduce((a, b) => a + Math.pow(b - mn, 2), 0) / (lr.length - 1);
+  const idx = (Math.sqrt(vr) * Math.sqrt(tfConfig[currentTF].factor) * 100).toFixed(2);
+  document.getElementById('volIndex').innerText = idx;
+
+  const s = document.getElementById('marketStatus');
+  if (idx < 8) { s.innerText = 'Флэт (низкая)'; s.style.background = '#2e7d32'; }
+  else if (idx <= 18) { s.innerText = 'Нормальный рынок'; s.style.background = '#ef6c00'; }
+  else { s.innerText = 'Шторм (высокая)'; s.style.background = '#c62828'; }
+
+  let ts = 0;
+  const e9 = calcEMA(closes, 9).pop(), e21 = calcEMA(closes, 21).pop(), e50 = calcEMA(closes, 50).pop();
+  const ev = document.getElementById('emaVal');
+  if (e9 > e21 && price > e50) { ts += 12; ev.innerText = 'Бычий строй ↗'; ev.style.color = '#4caf50'; }
+  else if (e9 < e21 && price < e50) { ts -= 12; ev.innerText = 'Медвежий строй ↘'; ev.style.color = '#ff5252'; }
+  else { ev.innerText = 'Смешанный ↔'; ev.style.color = '#ffd54f'; }
+
+  const rsi = calcRSI(closes, 14), rv = document.getElementById('rsiVal');
+  if (rsi > 70) { ts -= 4; rv.innerText = `${rsi.toFixed(1)} (Перекуплен)`; rv.style.color = '#ff9800'; }
+  else if (rsi < 30) { ts += 4; rv.innerText = `${rsi.toFixed(1)} (Перепродан)`; rv.style.color = '#4caf50'; }
+  else if (rsi > 53) { ts += 8; rv.innerText = `${rsi.toFixed(1)} (Сила быков)`; rv.style.color = '#4caf50'; }
+  else if (rsi < 47) { ts -= 8; rv.innerText = `${rsi.toFixed(1)} (Давление вниз)`; rv.style.color = '#ff5252'; }
+  else { rv.innerText = `${rsi.toFixed(1)} (Нейтрально)`; rv.style.color = '#eee'; }
+
+  const e12 = calcEMA(closes, 12), e26 = calcEMA(closes, 26);
+  const ml = e12.map((v, i) => v - e26[i]), sl = calcEMA(ml, 9);
+  const h = ml[ml.length - 1] - sl[sl.length - 1], mv = document.getElementById('macdVal');
+  if (h > 0) { ts += 8; mv.innerText = `+${h.toFixed(2)} (Покупка)`; mv.style.color = '#4caf50'; }
+  else { ts -= 8; mv.innerText = `${h.toFixed(2)} (Продажа)`; mv.style.color = '#ff5252'; }
+
+  const bs = closes.slice(-20), sma = bs.reduce((a, b) => a + b, 0) / 20;
+  const bsd = Math.sqrt(bs.reduce((a, b) => a + Math.pow(b - sma, 2), 0) / 20);
+  const ubb = sma + 2 * bsd, lbb = sma - 2 * bsd, bp = ((price - lbb) / (ubb - lbb)) * 100;
+  if (bp > 80) { ts += 4; document.getElementById('bollVal').innerText = `Верх (${bp.toFixed(0)}%)`; document.getElementById('bbStatus').innerText = 'Пробой верха BB'; }
+  else if (bp < 20) { ts -= 4; document.getElementById('bollVal').innerText = `Низ (${bp.toFixed(0)}%)`; document.getElementById('bbStatus').innerText = 'Давление у низа BB'; }
+  else { document.getElementById('bollVal').innerText = `Канал (${bp.toFixed(0)}%)`; document.getElementById('bbStatus').innerText = `$${lbb.toFixed(0)}-$${ubb.toFixed(0)}`; }
+
+  let fs = parseInt(document.getElementById('macroSelect').value, 10);
+  if (dailyData && dailyData.closes.length >= 30) {
+    const dc = dailyData.closes, pn = dc[dc.length - 1], p30 = dc[dc.length - 30];
+    const c30 = ((pn - p30) / p30) * 100;
+    if (c30 > 2) fs += 6; else if (c30 < -2) fs -= 6;
+    document.getElementById('fundDesc').innerText = `Динамика 30д: ${c30 >= 0 ? '+' : ''}${c30.toFixed(2)}%. ` +
+      (c30 >= 0 ? 'Глобальный тренд поддерживает рост золота.' : 'Глобальная коррекция под давлением USD.');
+  }
+
+  let up = Math.max(15, Math.min(85, Math.round(50 + ts + fs)));
+  let dn = 100 - up;
+  document.getElementById('upProbText').innerText = `Рост: ${up}%`;
+  document.getElementById('downProbText').innerText = `Падение: ${dn}%`;
+  document.getElementById('probFill').style.width = `${up}%`;
+
+  const ve = document.getElementById('verdictText');
+  if (up >= 60) { ve.innerText = `ПРИОРИТЕТ: ВВЕРХ ↗ (${up}%)`; ve.style.color = '#4caf50'; }
+  else if (dn >= 60) { ve.innerText = `ПРИОРИТЕТ: ВНИЗ ↘ (${dn}%)`; ve.style.color = '#ff5252'; }
+  else { ve.innerText = 'НЕОПРЕДЕЛЕННОСТЬ ↔ (Баланс)'; ve.style.color = '#ffd54f'; }
+}
+runFullAnalysis();
+</script>
+</body>
+</html>
